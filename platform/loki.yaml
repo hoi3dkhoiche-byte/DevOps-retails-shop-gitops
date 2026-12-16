@@ -15,9 +15,9 @@ loki:
   storage:
     type: s3
     bucketNames:
-      chunks: REPLACE_LOG_BUCKET
-      ruler: REPLACE_LOG_BUCKET
-      admin: REPLACE_LOG_BUCKET
+      chunks: retail-lab-527310641616-logs
+      ruler: retail-lab-527310641616-logs
+      admin: retail-lab-527310641616-logs
     s3:
       region: ap-southeast-1
   limits_config:
@@ -62,7 +62,8 @@ resultsCache:
 serviceAccount:
   create: true
   name: loki
-  annotations: {}
+  annotations:
+    eks.amazonaws.com/role-arn: arn:aws:iam::527310641616:role/retail-lab-loki
 fullnameOverride: loki
 test:
   enabled: false

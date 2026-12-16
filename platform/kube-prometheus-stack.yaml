@@ -63,7 +63,8 @@ grafana:
   serviceAccount:
     create: true
     name: grafana
-    annotations: {}
+    annotations:
+      eks.amazonaws.com/role-arn: arn:aws:iam::527310641616:role/retail-lab-grafana
   sidecar:
     dashboards:
       enabled: true

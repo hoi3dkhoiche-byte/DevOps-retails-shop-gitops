@@ -12,7 +12,8 @@ replicaCount: 1
 serviceAccount:
   create: true
   name: aws-load-balancer-controller
-  annotations: {}
+  annotations:
+    eks.amazonaws.com/role-arn: arn:aws:iam::527310641616:role/retail-lab-lb
 resources:
   requests:
     cpu: 50m
@@ -20,3 +21,4 @@ resources:
   limits:
     cpu: 500m
     memory: 256Mi
+vpcId: vpc-01552055787603d79

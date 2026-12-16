@@ -27,4 +27,5 @@ dashboard:
 serviceAccount:
   create: true
   name: argo-rollouts
-  annotations: {}
+  annotations:
+    eks.amazonaws.com/role-arn: arn:aws:iam::527310641616:role/retail-lab-rollouts

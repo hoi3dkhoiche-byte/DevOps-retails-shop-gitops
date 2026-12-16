@@ -11,14 +11,15 @@ serviceAccount:
   server:
     create: true
     name: velero
-    annotations: {}
+    annotations:
+      eks.amazonaws.com/role-arn: arn:aws:iam::527310641616:role/retail-lab-velero
 snapshotsEnabled: false
 deployNodeAgent: false
 configuration:
   backupStorageLocation:
   - name: default
     provider: aws
-    bucket: REPLACE_BACKUP_BUCKET
+    bucket: retail-lab-527310641616-backup
     prefix: velero
     config:
       region: ap-southeast-1

@@ -15,7 +15,8 @@ rbac:
   serviceAccount:
     create: true
     name: cluster-autoscaler
-    annotations: {}
+    annotations:
+      eks.amazonaws.com/role-arn: arn:aws:iam::527310641616:role/retail-lab-autoscaler
 extraArgs:
   balance-similar-node-groups: false
   skip-nodes-with-system-pods: false

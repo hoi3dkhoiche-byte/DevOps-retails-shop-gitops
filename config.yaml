@@ -1,24 +1,38 @@
 gitopsRepo: https://github.com/hoi3dkhoiche-byte/DevOps-retails-shop-gitops.git
 gitopsRevision: main
 deployment:
-  enabled: false
-deploymentProfile: architecture
+  enabled: true
+deploymentProfile: lab
 sourceRepo: https://github.com/hoi3dkhoiche-byte/DevOps-retails-shop.git
 repositoryCredentials:
   enabled: false
   urlPrefix: https://github.com/hoi3dkhoiche-byte/
 region: ap-southeast-1
 clusterName: retail-lab-eks
-vpcId: REPLACE_FROM_TERRAFORM
-accountId: REPLACE_FROM_TERRAFORM
-nodeSecurityGroupId: REPLACE_FROM_TERRAFORM
-ordersSecurityGroupId: REPLACE_FROM_TERRAFORM
+vpcId: vpc-01552055787603d79
+accountId: '527310641616'
+nodeSecurityGroupId: sg-037727660f1568f04
+ordersSecurityGroupId: sg-0033c840017e2e902
 domain: ''
 certificateArn: ''
 adminCidrs:
-- 203.0.113.10/32
-roles: {}
-buckets: {}
+- 42.118.185.6/32
+roles:
+  autoscaler: arn:aws:iam::527310641616:role/retail-lab-autoscaler
+  bootstrap: arn:aws:iam::527310641616:role/retail-lab-bootstrap
+  ebs-csi: arn:aws:iam::527310641616:role/retail-lab-ebs-csi
+  eso-argocd: arn:aws:iam::527310641616:role/retail-lab-eso-argocd
+  eso-dev: arn:aws:iam::527310641616:role/retail-lab-eso-dev
+  eso-monitoring: arn:aws:iam::527310641616:role/retail-lab-eso-monitoring
+  eso-prod: arn:aws:iam::527310641616:role/retail-lab-eso-prod
+  grafana: arn:aws:iam::527310641616:role/retail-lab-grafana
+  lb: arn:aws:iam::527310641616:role/retail-lab-lb
+  loki: arn:aws:iam::527310641616:role/retail-lab-loki
+  rollouts: arn:aws:iam::527310641616:role/retail-lab-rollouts
+  velero: arn:aws:iam::527310641616:role/retail-lab-velero
+buckets:
+  backup: retail-lab-527310641616-backup
+  logs: retail-lab-527310641616-logs
 publicCidrs:
 - 10.0.10.0/24
 - 10.0.20.0/24

@@ -79,6 +79,10 @@ class ProfileTests(unittest.TestCase):
         shutil.copytree(ROOT / "platform", self.directory / "platform")
         shutil.copytree(ROOT / "applications/files", self.directory / "applications/files")
         shutil.copy2(ROOT / "config.yaml", self.directory / "config.yaml")
+        # Fixture must start disabled regardless of the repo's live profile.
+        initial = yaml.safe_load((self.directory / "config.yaml").read_text(encoding="utf-8"))
+        initial["deployment"]["enabled"] = False
+        (self.directory / "config.yaml").write_text(yaml.safe_dump(initial), encoding="utf-8")
         config = validate.offline_target_config()
         outputs = {source: config[target] for target, source in {
             "accountId": "account_id", "vpcId": "vpc_id", "nodeSecurityGroupId": "node_security_group_id",
