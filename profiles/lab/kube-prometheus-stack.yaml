@@ -8,8 +8,8 @@ prometheus:
     scrapeInterval: 60s
     evaluationInterval: 60s
     resources:
-      requests: {cpu: 300m, memory: 768Mi}
-      limits: {cpu: 1000m, memory: 1536Mi}
+      requests: {cpu: 300m, memory: 512Mi}
+      limits: {cpu: 1000m, memory: 1024Mi}
     storageSpec:
       volumeClaimTemplate: null
       emptyDir:
@@ -17,7 +17,7 @@ prometheus:
 grafana:
   resources:
     requests: {cpu: 50m, memory: 128Mi}
-    limits: {cpu: 300m, memory: 256Mi}
+    limits: {cpu: 300m, memory: 384Mi}
   persistence:
     enabled: false
   additionalDataSources: []
