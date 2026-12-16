@@ -11,7 +11,7 @@ prometheus:
       requests: {cpu: 300m, memory: 512Mi}
       limits: {cpu: 1000m, memory: 1024Mi}
     storageSpec:
-      volumeClaimTemplate: null
+      # Prometheus CRD rejects volumeClaimTemplate: null; emptyDir takes precedence over volumeClaimTemplate.
       emptyDir:
         sizeLimit: 2Gi
 grafana:
