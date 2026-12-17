@@ -3,6 +3,8 @@ gitopsRevision: main
 deployment:
   enabled: true
 deploymentProfile: lab
+production:
+  enabled: true
 sourceRepo: https://github.com/hoi3dkhoiche-byte/DevOps-retails-shop.git
 repositoryCredentials:
   enabled: false

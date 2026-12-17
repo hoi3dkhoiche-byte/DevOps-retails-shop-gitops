@@ -66,12 +66,13 @@ class ActivationTests(unittest.TestCase):
                     validate.render(ROOT / chart, self.values(chart, path), expect_failure=True)
 
     def test_boolean_flag_cannot_be_replaced_with_a_truthy_string(self):
-        config = validate.offline_target_config()
-        config["deployment"]["enabled"] = "false"
-        path = self.config(config)
-        for chart in validate.LOCAL_CHARTS:
-            with self.subTest(chart=chart):
-                validate.render(ROOT / chart, self.values(chart, path), expect_failure=True)
+        for field in ("deployment", "production"):
+            config = validate.offline_target_config()
+            config[field]["enabled"] = "false"
+            path = self.config(config)
+            for chart in validate.LOCAL_CHARTS:
+                with self.subTest(field=field, chart=chart):
+                    validate.render(ROOT / chart, self.values(chart, path), expect_failure=True)
 
     def test_offline_valid_target_renders_each_chart_and_both_release_modes(self):
         path = self.config(validate.offline_target_config())

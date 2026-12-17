@@ -15,7 +15,7 @@ sys.path.insert(0, str(ROOT))
 import validate
 import prepare
 from platform_budget import rendered_pods, validate_budget
-from profiles import deployment_profile, platform_charts, values_files
+from profiles import deployment_profile, platform_charts, production_enabled, values_files
 
 
 def container(name="controller", cpu="100m", memory="64Mi", limit="128Mi"):
@@ -36,19 +36,26 @@ class ProfileTests(unittest.TestCase):
 
     def test_legacy_profile_retains_full_platform_and_lab_omits_optional_children(self):
         self.assertEqual(deployment_profile({}), "architecture")
+        self.assertTrue(production_enabled({}))
+        self.assertTrue(production_enabled({"production": {}}))
+        self.assertTrue(production_enabled({"production": {"enabled": True}}))
+        self.assertFalse(production_enabled({"production": {"enabled": False}}))
         self.assertEqual(len(platform_charts({})), 9)
         self.assertEqual(set(platform_charts({"deploymentProfile": "lab"})),
                          {"argo-rollouts", "aws-load-balancer-controller", "external-secrets", "metrics-server", "kube-prometheus-stack"})
 
     def test_both_profile_graphs_render_with_their_exact_overlays(self):
-        for profile in ("lab", "architecture"):
-            with self.subTest(profile=profile):
-                validate.validate_profile_graph(profile, self.directory)
+        for profile, prod_enabled in (("lab", True), ("architecture", True), ("lab", False)):
+            with self.subTest(profile=profile, prod_enabled=prod_enabled):
+                validate.validate_profile_graph(profile, self.directory, prod_enabled=prod_enabled)
 
     def test_unknown_or_boolean_profiles_cannot_change_the_resource_graph(self):
         for value in ("small", False, None, 1, {}):
             with self.subTest(value=value), self.assertRaisesRegex(ValueError, "deploymentProfile"):
                 deployment_profile({"deploymentProfile": value})
+        for value in (False, None, "true", 1, {"enabled": "false"}, {"enabled": 1}, {"enabled": None}):
+            with self.subTest(production=value), self.assertRaisesRegex(ValueError, "production"):
+                production_enabled({"production": value})
         config = validate.offline_target_config()
         config["deploymentProfile"] = "small"
         path = self.directory / "bad.json"
@@ -57,14 +64,59 @@ class ProfileTests(unittest.TestCase):
             with self.subTest(chart=chart):
                 values = [path] + ([ROOT / "versions.yaml"] if chart == "bootstrap" else [])
                 validate.render(ROOT / chart, values, expect_failure=True)
+        for bad_prod in ("false", {"enabled": "false"}):
+            bad_config = validate.offline_target_config("lab")
+            bad_config["production"] = bad_prod
+            bad_path = self.directory / "bad-prod.json"
+            bad_path.write_text(json.dumps(bad_config), encoding="utf-8")
+            for chart in validate.LOCAL_CHARTS:
+                with self.subTest(production=bad_prod, chart=chart):
+                    values = [bad_path] + ([ROOT / "versions.yaml"] if chart == "bootstrap" else [])
+                    error = validate.render(ROOT / chart, values, expect_failure=True)
+                    self.assertIn("production.enabled must be a boolean", error)
 
-    def test_lab_refuses_enabled_production_workloads(self):
-        config = validate.offline_target_config("lab")
-        config.update(environment="prod", release={"enabled": True})
-        path = self.directory / "prod-lab.json"
-        path.write_text(json.dumps(config), encoding="utf-8")
-        error = validate.render(ROOT / "applications", [path], expect_failure=True)
-        self.assertIn("Lab profile forbids production", error)
+    def test_disabled_production_refuses_enabled_production_workloads(self):
+        for profile in ("lab", "architecture"):
+            config = validate.offline_target_config(profile, prod_enabled=False)
+            config.update(environment="prod", release={"enabled": True})
+            path = self.directory / f"prod-disabled-{profile}.json"
+            path.write_text(json.dumps(config), encoding="utf-8")
+            with self.subTest(profile=profile):
+                error = validate.render(ROOT / "applications", [path], expect_failure=True)
+                self.assertIn("Production workloads require production.enabled=true", error)
+
+    def test_lab_with_production_enabled_renders_retail_prod_cleanly(self):
+        config = validate.offline_target_config("lab", prod_enabled=True)
+        target = self.directory / "lab-prod-target.json"
+        target.write_text(json.dumps(config), encoding="utf-8")
+        release_data = {
+            "release": {"enabled": True, "source_commit": "a" * 40,
+                        "backend_profile": "mysql-redis-opensearch"},
+            "images": {service: {"repository": "docker.io/hmannnguye/devops-retails-shop" +
+                                  ("" if service == "ui" else "-" + service), "digest": "sha256:" + "b" * 64}
+                       for service in validate.SERVICES},
+        }
+        release = self.directory / "release.json"
+        release.write_text(json.dumps(release_data), encoding="utf-8")
+        docs = validate.render(ROOT / "applications", [target, release], {"environment": "prod"})
+        validate.validate_service_applications(docs, "prod", release_data)
+        ingress = validate.validate_ingress(docs, "prod", config)
+        self.assertEqual(ingress["metadata"]["annotations"]["alb.ingress.kubernetes.io/group.name"], "retail-prod")
+        apps = {document["metadata"]["name"].removeprefix("retail-prod-"): document
+                for document in docs if document["kind"] == "Application"}
+        for service, app in apps.items():
+            self.assertNotIn("automated", app["spec"]["syncPolicy"])
+            self.assertEqual(app["spec"]["sources"][0]["helm"]["valueFiles"],
+                             [f"$values/environments/prod/{service}.yaml"])
+            values = yaml.safe_load((ROOT / "environments/prod" / f"{service}.yaml").read_text(encoding="utf-8"))
+            terms = values["affinity"]["nodeAffinity"]["requiredDuringSchedulingIgnoredDuringExecution"]["nodeSelectorTerms"]
+            self.assertTrue(any({"key": "workload", "operator": "In", "values": ["prod"]} in term["matchExpressions"]
+                                for term in terms))
+            self.assertIn({"key": "workload", "operator": "Equal", "value": "prod", "effect": "NoSchedule"},
+                          values["tolerations"])
+            if service == "ui":
+                self.assertTrue(values["rollout"]["enabled"])
+                self.assertFalse(values["rollout"]["autoPromotionEnabled"])
 
     def test_lab_overlay_is_required_and_does_not_mutate_the_shared_values(self):
         with self.assertRaisesRegex(ValueError, "Missing lab"):
@@ -102,7 +154,21 @@ class ProfileTests(unittest.TestCase):
                 native = {key: {"value": value} for key, value in dict(outputs, deployment_profile=profile).items()}
                 result = prepare.prepare(native)
                 self.assertEqual(result["deploymentProfile"], profile)
+                self.assertEqual(result["production"], {"enabled": True})
                 self.assertFalse(result["deployment"]["enabled"])
+            for enabled in (False, True):
+                native = {key: {"value": value} for key, value in dict(
+                    outputs, deployment_profile="lab", production_workers_enabled=enabled).items()}
+                result = prepare.prepare(native)
+                self.assertEqual(result["production"], {"enabled": enabled})
+                if not enabled:
+                    # Omitting production_workers_enabled preserves the existing setting.
+                    preserved = prepare.prepare(dict(outputs, deployment_profile="lab"))
+                    self.assertEqual(preserved["production"], {"enabled": False})
+            for invalid in ("false", 1, None):
+                with self.subTest(production_workers_enabled=invalid), self.assertRaisesRegex(
+                        ValueError, "production_workers_enabled"):
+                    prepare.prepare(dict(outputs, production_workers_enabled=invalid))
             outputs["deployment_profile"] = "small"
             with self.assertRaisesRegex(ValueError, "deploymentProfile"):
                 prepare.prepare(outputs)
@@ -113,6 +179,10 @@ class ProfileTests(unittest.TestCase):
         config["alerting"] = {"enabled": True}
         with self.assertRaisesRegex(ValueError, "Alertmanager"):
             prepare.validate(config)
+        bad_prod = validate.offline_target_config("lab")
+        bad_prod["production"] = {"enabled": "true"}
+        with self.assertRaisesRegex(ValueError, "production.enabled"):
+            prepare.validate(bad_prod)
 
 
 class CapacityTests(unittest.TestCase):

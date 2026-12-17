@@ -1,5 +1,6 @@
 {{- if include "retail.deploymentEnabled" . }}
-{{- range $env := ternary (list "dev") (list "dev" "prod") (eq (.Values.deploymentProfile | default "architecture") "lab") }}
+{{- $envs := ternary (list "dev" "prod") (list "dev") (eq (include "retail.productionEnabled" .) "true") -}}
+{{- range $env := $envs }}
 ---
 apiVersion: v1
 kind: Namespace

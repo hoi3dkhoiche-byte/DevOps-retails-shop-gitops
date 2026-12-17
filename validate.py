@@ -14,7 +14,7 @@ import yaml
 GITOPS = Path(__file__).resolve().parent
 sys.path.insert(0, str(GITOPS / "scripts"))
 from prepare import repository_credentials
-from profiles import deployment_profile, platform_charts, values_files
+from profiles import deployment_profile, platform_charts, production_enabled, values_files
 from platform_budget import validate_budget
 from release_inputs import require_production_acceptance
 from release import release_from_values
@@ -57,18 +57,20 @@ def render(chart, values=(), parameters=None, namespace="default", release="reta
         require("Activation requires" in result.stderr or "Administration" in result.stderr
                 or "Placeholder/private" in result.stderr or "deployment.enabled" in result.stderr
                 or "controlled domain" in result.stderr or "deploymentProfile" in result.stderr
-                or "Lab profile" in result.stderr,
+                or "Production workloads require" in result.stderr
+                or "production.enabled" in result.stderr,
                 "Activation failed for an unrelated Helm error: " + result.stderr)
         return result.stderr
     require(result.returncode == 0, result.stderr)
     return [document for document in yaml.load_all(result.stdout, Loader=RenderedLoader) if document]
 
 
-def offline_target_config(profile="architecture"):
+def offline_target_config(profile="architecture", prod_enabled=True):
     """Explicit test fixture only; never write these values to config.yaml."""
     config = copy.deepcopy(yaml.safe_load((GITOPS / "config.yaml").read_text(encoding="utf-8")))
     account = "111122223333"
-    config.update(deployment={"enabled": True}, deploymentProfile=profile, accountId=account, vpcId="vpc-11111111111111111",
+    config.update(deployment={"enabled": True}, deploymentProfile=profile,
+                  production={"enabled": prod_enabled}, accountId=account, vpcId="vpc-11111111111111111",
                   nodeSecurityGroupId="sg-22222222222222222", ordersSecurityGroupId="sg-33333333333333333",
                   adminCidrs=["8.8.8.8/32"], domain="", certificateArn="",
                   roles={name: f"arn:aws:iam::{account}:role/offline-fixture-{name}" for name in ROLE_NAMES},
@@ -190,6 +192,7 @@ def validate_load_balancer_controller(documents):
 def validate_activation(config, temporary):
     actual = yaml.safe_load(config.read_text(encoding="utf-8"))
     repository_credentials(actual)
+    production_enabled(actual)
     enabled = actual.get("deployment", {}).get("enabled")
     require(isinstance(enabled, bool), "config.yaml deployment.enabled must be a boolean")
     if enabled:
@@ -274,7 +277,7 @@ def validate_source_chart(service, environment, source=None, image=None):
         require(service + "-runtime" in secrets, "Missing ESO runtime credential reference")
 
 
-def validate_bootstrap_order(documents, profile="architecture"):
+def validate_bootstrap_order(documents, profile="architecture", prod_enabled=True):
     children = [document for document in documents if document["kind"] == "Application"]
     require(children, "Bootstrap has no child Applications")
     first_child_wave = min(sync_wave(document) for document in children)
@@ -284,22 +287,30 @@ def validate_bootstrap_order(documents, profile="architecture"):
         require(project is not None, "Bootstrap omitted a child Application's AppProject")
         require(sync_wave(project) < sync_wave(child), "AppProject must precede its child Applications to avoid sync deadlock")
     namespaces = [document for document in documents if document["kind"] == "Namespace"]
-    expected_namespaces = {"retail-dev"} | ({"retail-prod"} if profile == "architecture" else set())
-    require({document["metadata"]["name"] for document in namespaces} >= expected_namespaces,
+    expected_namespaces = {"retail-dev"} | ({"retail-prod"} if prod_enabled else set())
+    actual_namespaces = {document["metadata"]["name"] for document in namespaces}
+    require(actual_namespaces >= expected_namespaces,
             "Bootstrap must create its enabled application namespaces")
+    if not prod_enabled:
+        require("retail-prod" not in actual_namespaces,
+                "Bootstrap must omit retail-prod namespace when production is disabled")
     require(all(sync_wave(document) < first_child_wave for document in namespaces),
             "Bootstrap namespaces must precede child Applications")
 
 
-def validate_profile_graph(profile, temporary):
-    config = offline_target_config(profile)
-    path = temporary / (profile + "-target.json")
+def validate_profile_graph(profile, temporary, prod_enabled=True):
+    config = offline_target_config(profile, prod_enabled=prod_enabled)
+    suffix = "" if prod_enabled else "-no-prod"
+    path = temporary / (profile + suffix + "-target.json")
     path.write_text(json.dumps(config), encoding="utf-8")
     documents = render(GITOPS / "bootstrap", [path, GITOPS / "versions.yaml"])
-    validate_bootstrap_order(documents, profile)
+    validate_bootstrap_order(documents, profile, prod_enabled=prod_enabled)
+    projects = {document["metadata"]["name"] for document in documents if document["kind"] == "AppProject"}
+    expected_projects = {"retail-platform", "retail-dev"} | ({"retail-prod"} if prod_enabled else set())
+    require(projects == expected_projects, "Bootstrap AppProjects must follow enabled environments")
     children = {document["metadata"]["name"]: document for document in documents if document["kind"] == "Application"}
     expected = set(platform_charts(config)) | {"retail-argocd-secrets", "retail-platform-resources", "retail-dev-configuration"}
-    if profile == "architecture":
+    if prod_enabled:
         expected.add("retail-prod-configuration")
     require(set(children) == expected, "Bootstrap platform Applications differ from the deployment profile")
     for name in platform_charts(config):
@@ -308,7 +319,7 @@ def validate_profile_graph(profile, temporary):
                 "Platform child lost its profile values: " + name)
     monitors = render(GITOPS / "platform-resources", [path])
     names = {document["metadata"]["name"] for document in monitors if document["kind"] == "PodMonitor"}
-    require(len(names) == (5 if profile == "lab" else 10), "PodMonitors must follow the enabled environments")
+    require(len(names) == (10 if prod_enabled else 5), "PodMonitors must follow the enabled environments")
     require((any(document.get("metadata", {}).get("name") == "velero" for document in monitors))
             == (profile == "architecture"), "Velero monitoring must follow profile enablement")
 
@@ -376,6 +387,7 @@ def main():
         temporary = Path(directory)
         for profile in ("lab", "architecture"):
             validate_profile_graph(profile, temporary)
+        validate_profile_graph("lab", temporary, prod_enabled=False)
         actual_config = GITOPS / "config.yaml"
         actual = validate_activation(actual_config, temporary)
         config = temporary / "offline-target.json"

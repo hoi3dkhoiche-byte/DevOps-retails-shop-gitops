@@ -15,6 +15,20 @@ def deployment_profile(config):
     return profile
 
 
+def production_enabled(config):
+    if "production" not in config:
+        return True
+    production = config["production"]
+    if not isinstance(production, dict):
+        raise ValueError("production must be a YAML mapping")
+    if "enabled" not in production:
+        return True
+    enabled = production["enabled"]
+    if type(enabled) is not bool:
+        raise ValueError("production.enabled must be a boolean")
+    return enabled
+
+
 def platform_charts(config):
     return tuple(name for name in PLATFORM_CHARTS
                  if deployment_profile(config) == "architecture" or name not in OPTIONAL_CHARTS)

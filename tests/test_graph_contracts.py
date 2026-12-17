@@ -41,6 +41,15 @@ class BootstrapOrderingTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "namespaces"):
             validate.validate_bootstrap_order(documents)
 
+    def test_production_toggle_controls_required_prod_namespace(self):
+        validate.validate_bootstrap_order(self.documents, profile="lab", prod_enabled=True)
+        dev_only = [item for item in self.documents if item["metadata"]["name"] != "retail-prod"]
+        with self.assertRaisesRegex(ValueError, "namespaces"):
+            validate.validate_bootstrap_order(dev_only, profile="lab", prod_enabled=True)
+        validate.validate_bootstrap_order(dev_only, profile="lab", prod_enabled=False)
+        with self.assertRaisesRegex(ValueError, "omit retail-prod"):
+            validate.validate_bootstrap_order(self.documents, profile="lab", prod_enabled=False)
+
 
 class EnvironmentOrderingTests(unittest.TestCase):
     def setUp(self):

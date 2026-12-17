@@ -1,5 +1,6 @@
 {{- if include "retail.deploymentEnabled" . }}
-{{- range $environment := ternary (list "dev") (list "dev" "prod") (eq (.Values.deploymentProfile | default "architecture") "lab") }}
+{{- $envs := ternary (list "dev" "prod") (list "dev") (eq (include "retail.productionEnabled" .) "true") -}}
+{{- range $environment := $envs }}
 {{- range $service := list "ui" "catalog" "carts" "checkout" "orders" }}
 ---
 apiVersion: monitoring.coreos.com/v1

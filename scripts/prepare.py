@@ -11,7 +11,7 @@ import sys
 import tempfile
 
 import yaml
-from profiles import deployment_profile
+from profiles import deployment_profile, production_enabled
 
 ROOT = Path(__file__).resolve().parents[1]
 ROLES = ("lb", "autoscaler", "rollouts", "eso-dev", "eso-prod", "eso-monitoring", "eso-argocd", "grafana", "loki", "velero")
@@ -61,6 +61,7 @@ def write_atomic(path, value):
 
 def validate(config, enabled=False):
     profile = deployment_profile(config)
+    production_enabled(config)
     require(profile != "lab" or not config.get("alerting", {}).get("enabled"),
             "Lab omits Alertmanager; use architecture for external alert delivery")
     require(isinstance(config.get("deployment", {}), dict), "deployment must be a YAML mapping")
@@ -170,6 +171,12 @@ def prepare(outputs=None, domain=None, alerting=None, activate=False):
             config[target] = values[source]
         config["domain"] = values.get("domain", "")
         config["deploymentProfile"] = values.get("deployment_profile", "architecture")
+        if "production_workers_enabled" in values:
+            require(type(values["production_workers_enabled"]) is bool,
+                    "production_workers_enabled must be a boolean")
+            config["production"] = {"enabled": values["production_workers_enabled"]}
+        elif "production" not in config:
+            config["production"] = {"enabled": True}
     if domain is not None:
         config["domain"] = domain
     if alerting is not None:
