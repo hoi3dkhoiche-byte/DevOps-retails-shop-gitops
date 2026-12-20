@@ -1,6 +1,6 @@
 # Retail Store GitOps (Argo CD)
 
-Kho cấu hình triển khai GitOps cho đồ án **NT548.R12 — Công nghệ DevOps và Ứng dụng**, quản lý trạng thái cụm **Amazon EKS 1.36** thông qua **Argo CD** theo mô hình **App-of-Apps** cho cả hai môi trường `retail-dev` và `retail-prod`.
+Kho cấu hình triển khai GitOps quản lý trạng thái cụm **Amazon EKS 1.36** thông qua **Argo CD** theo mô hình **App-of-Apps** cho cả hai môi trường `retail-dev` và `retail-prod`.
 
 - **Kho mã nguồn chính:** [DevOps-retails-shop](https://github.com/hoi3dkhoiche-byte/DevOps-retails-shop)
 
