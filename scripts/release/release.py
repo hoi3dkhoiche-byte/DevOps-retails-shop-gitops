@@ -16,11 +16,64 @@ import urllib.parse
 import urllib.request
 import zipfile
 
-SOURCE_REPO = "hoi3dkhoiche-byte/DevOps-retails-shop"
-GITOPS_REPO = "hoi3dkhoiche-byte/DevOps-retails-shop-gitops"
+DEFAULT_SOURCE_REPO = "hoi3dkhoiche-byte/DevOps-retails-shop"
+DEFAULT_GITOPS_REPO = "hoi3dkhoiche-byte/DevOps-retails-shop-gitops"
+DEFAULT_IMAGE_REGISTRY = "docker.io/hmannnguye"
+DEFAULT_IMAGE_REPO_PREFIX = "devops-retails-shop"
+SERVICE_NAMES = ("ui", "catalog", "cart", "checkout", "orders")
+DEFAULT_CONFIG_PATH = Path(__file__).resolve().parents[2] / "config.yaml"
+
+
+def _github_repo_slug(url):
+    match = re.fullmatch(r"https://github\.com/([A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+?)(?:\.git)?", url.strip().strip("'\""))
+    return match.group(1) if match else None
+
+
+def load_release_config(config_path=None, environ=None):
+    """Read repository and image registry coordinates from config.yaml and optional env overrides."""
+    env = os.environ if environ is None else environ
+    path = DEFAULT_CONFIG_PATH if config_path is None else Path(config_path)
+    values = {
+        "source_repo": DEFAULT_SOURCE_REPO,
+        "gitops_repo": DEFAULT_GITOPS_REPO,
+        "image_registry": DEFAULT_IMAGE_REGISTRY,
+        "image_repo_prefix": DEFAULT_IMAGE_REPO_PREFIX,
+    }
+    if path.is_file():
+        for raw_line in path.read_text(encoding="utf-8-sig").splitlines():
+            line = raw_line.strip()
+            if not line or line.startswith("#") or ":" not in line:
+                continue
+            key, rest = line.split(":", 1)
+            key, val = key.strip(), rest.strip().strip("'\"")
+            if key == "sourceRepo":
+                slug = _github_repo_slug(val)
+                if slug:
+                    values["source_repo"] = slug
+            elif key == "gitopsRepo":
+                slug = _github_repo_slug(val)
+                if slug:
+                    values["gitops_repo"] = slug
+            elif key == "imageRegistry" and val:
+                values["image_registry"] = val
+            elif key == "imageRepoPrefix" and val:
+                values["image_repo_prefix"] = val
+    for field, env_key in (("source_repo", "SOURCE_REPO"), ("gitops_repo", "GITOPS_REPO"),
+                           ("image_registry", "IMAGE_REGISTRY"), ("image_repo_prefix", "IMAGE_REPO_PREFIX")):
+        if env.get(env_key):
+            values[field] = env[env_key].strip()
+    base = f"{values['image_registry']}/{values['image_repo_prefix']}"
+    values["services"] = {name: base + ("" if name == "ui" else "-" + name) for name in SERVICE_NAMES}
+    return values
+
+
+_RELEASE_CONFIG = load_release_config()
+SOURCE_REPO = _RELEASE_CONFIG["source_repo"]
+GITOPS_REPO = _RELEASE_CONFIG["gitops_repo"]
+IMAGE_REGISTRY = _RELEASE_CONFIG["image_registry"]
+IMAGE_REPO_PREFIX = _RELEASE_CONFIG["image_repo_prefix"]
 PROFILE = "mysql-redis-opensearch"
-SERVICES = {name: "docker.io/hmannnguye/devops-retails-shop" + ("" if name == "ui" else "-" + name)
-            for name in ("ui", "catalog", "cart", "checkout", "orders")}
+SERVICES = _RELEASE_CONFIG["services"]
 COMMIT = re.compile(r"[0-9a-f]{40}\Z")
 DIGEST = re.compile(r"sha256:[0-9a-f]{64}\Z")
 POSITIVE = re.compile(r"[1-9][0-9]*\Z")

@@ -17,7 +17,7 @@ from prepare import repository_credentials
 from profiles import deployment_profile, platform_charts, production_enabled, values_files
 from platform_budget import validate_budget
 from release_inputs import require_production_acceptance
-from release import release_from_values
+from release import SERVICES as RELEASE_SERVICES, release_from_values
 SOURCE = next((candidate for candidate in (GITOPS.parent / "retail-store-sample-app",
                                           Path.cwd() / "retail-store-sample-app")
                if (candidate / "src/ui/chart").is_dir()), GITOPS.parent / "retail-store-sample-app")
@@ -65,16 +65,26 @@ def render(chart, values=(), parameters=None, namespace="default", release="reta
     return [document for document in yaml.load_all(result.stdout, Loader=RenderedLoader) if document]
 
 
-def offline_target_config(profile="architecture", prod_enabled=True):
+def offline_target_config(profile="architecture", prod_enabled=True, region=None,
+                          cluster_name=None, project_name=None, github_owner=None):
     """Explicit test fixture only; never write these values to config.yaml."""
     config = copy.deepcopy(yaml.safe_load((GITOPS / "config.yaml").read_text(encoding="utf-8")))
     account = "111122223333"
+    project = project_name or "retail-lab"
     config.update(deployment={"enabled": True}, deploymentProfile=profile,
                   production={"enabled": prod_enabled}, accountId=account, vpcId="vpc-11111111111111111",
                   nodeSecurityGroupId="sg-22222222222222222", ordersSecurityGroupId="sg-33333333333333333",
                   adminCidrs=["8.8.8.8/32"], domain="", certificateArn="",
                   roles={name: f"arn:aws:iam::{account}:role/offline-fixture-{name}" for name in ROLE_NAMES},
-                  buckets={name: f"retail-lab-{account}-{name}" for name in ("logs", "backup")})
+                  buckets={name: f"{project}-{account}-{name}" for name in ("logs", "backup")})
+    if region is not None:
+        config["region"] = region
+    if cluster_name is not None:
+        config["clusterName"] = cluster_name
+    if github_owner is not None:
+        config["sourceRepo"] = f"https://github.com/{github_owner}/source.git"
+        config["gitopsRepo"] = f"https://github.com/{github_owner}/gitops.git"
+        config["repositoryCredentials"] = {"enabled": False, "urlPrefix": f"https://github.com/{github_owner}/"}
     return config
 
 
@@ -88,7 +98,7 @@ def validate_release(path):
         require(set(release.get("images", {})) == set(SERVICES), "Release must contain exactly five services")
         for service in SERVICES:
             image = release["images"][service]
-            repository = "docker.io/hmannnguye/devops-retails-shop" + ("" if service == "ui" else "-" + service)
+            repository = RELEASE_SERVICES[service]
             require(image.get("repository") == repository, "Unexpected image repository: " + service)
             require(re.fullmatch(r"sha256:[0-9a-f]{64}", image.get("digest", "")), "Missing registry digest: " + service)
     return release
@@ -251,7 +261,7 @@ def validate_source_checkout(source, release):
 def validate_source_chart(service, environment, source=None, image=None):
     values = GITOPS / "environments" / environment / (service + ".yaml")
     source = source or SOURCE
-    image = image or {"repository": "docker.io/hmannnguye/devops-retails-shop" + ("" if service == "ui" else "-" + service), "digest": "sha256:" + "a" * 64}
+    image = image or {"repository": RELEASE_SERVICES[service], "digest": "sha256:" + "a" * 64}
     docs = render(source / "src" / service / "chart", [values], {"image.repository": image["repository"], "image.digest": image["digest"]})
     workload = next(document for document in docs if document["kind"] in ("Deployment", "Rollout"))
     pod = workload["spec"]["template"]["spec"]
@@ -397,7 +407,8 @@ def main():
         argocd_secrets = render(GITOPS / "argocd-secrets", [config])
         validate_repository_secrets(argocd_secrets, json.loads(config.read_text(encoding="utf-8")))
         private_config = offline_target_config()
-        private_config["repositoryCredentials"] = {"enabled": True, "urlPrefix": "https://github.com/hoi3dkhoiche-byte/"}
+        owner_prefix = private_config["sourceRepo"].rsplit("/", 1)[0] + "/"
+        private_config["repositoryCredentials"] = {"enabled": True, "urlPrefix": owner_prefix}
         private_target = temporary / "private-repositories.json"
         private_target.write_text(json.dumps(private_config), encoding="utf-8")
         validate_repository_secrets(render(GITOPS / "argocd-secrets", [private_target]), private_config)
@@ -406,7 +417,7 @@ def main():
         grafana_secret = next(document for document in bootstrap if document["kind"] == "ExternalSecret" and document["metadata"]["name"] == "grafana-admin")
         require(int(grafana_secret["metadata"]["annotations"]["argocd.argoproj.io/sync-wave"]) < 0, "Grafana credentials must synchronize before the Grafana deployment")
         release = Path(directory) / "release.json"
-        release.write_text(json.dumps({"release": {"enabled": True, "source_commit": "a" * 40, "backend_profile": "mysql-redis-opensearch"}, "images": {service: {"repository": "docker.io/hmannnguye/devops-retails-shop" + ("" if service == "ui" else "-" + service), "digest": "sha256:" + "b" * 64} for service in SERVICES}}))
+        release.write_text(json.dumps({"release": {"enabled": True, "source_commit": "a" * 40, "backend_profile": "mysql-redis-opensearch"}, "images": {service: {"repository": RELEASE_SERVICES[service], "digest": "sha256:" + "b" * 64} for service in SERVICES}}))
         for environment in ("dev", "prod"):
             seed = validate_release(GITOPS / "environments" / environment / "images.yaml")
             if environment == "prod":
@@ -426,8 +437,9 @@ def main():
             validate_ingress(docs, environment, offline_target_config())
             policy = next(document for document in docs if document["kind"] == "NetworkPolicy" and document["metadata"]["name"] == "default-deny")
             require(set(policy["spec"]["policyTypes"]) == {"Ingress", "Egress"}, "Both directions must default deny")
-            domain_config = dict(offline_target_config(), domain="example.test",
-                                 certificateArn="arn:aws:acm:ap-southeast-1:111122223333:certificate/01234567-89ab-cdef-0123-456789abcdef")
+            base_target = offline_target_config()
+            domain_config = dict(base_target, domain="example.test",
+                                 certificateArn=f"arn:aws:acm:{base_target['region']}:111122223333:certificate/01234567-89ab-cdef-0123-456789abcdef")
             domain = render(GITOPS / "applications", [config, release], {
                 "environment": environment, "domain": domain_config["domain"],
                 "certificateArn": domain_config["certificateArn"]})

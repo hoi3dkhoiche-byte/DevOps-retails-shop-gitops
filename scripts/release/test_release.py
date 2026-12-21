@@ -261,6 +261,30 @@ class RuntimeIdentityTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "bytes"):
                 accept_dev.runtime_digests(fixture()["images"]["ui"])
 
+    def test_release_config_supports_config_yaml_and_env_overrides(self):
+        from pathlib import Path
+        import tempfile
+        with tempfile.TemporaryDirectory() as directory:
+            cfg_path = Path(directory) / "config.yaml"
+            cfg_path.write_text(
+                "sourceRepo: https://github.com/acme-corp/acme-shop.git\n"
+                "gitopsRepo: https://github.com/acme-corp/acme-shop-gitops.git\n"
+                "imageRegistry: docker.io/acmecorp\n"
+                "imageRepoPrefix: acme-shop\n",
+                encoding="utf-8",
+            )
+            loaded = release.load_release_config(cfg_path, environ={})
+            self.assertEqual(loaded["source_repo"], "acme-corp/acme-shop")
+            self.assertEqual(loaded["gitops_repo"], "acme-corp/acme-shop-gitops")
+            self.assertEqual(loaded["services"]["ui"], "docker.io/acmecorp/acme-shop")
+            self.assertEqual(loaded["services"]["orders"], "docker.io/acmecorp/acme-shop-orders")
+            overridden = release.load_release_config(
+                cfg_path,
+                environ={"SOURCE_REPO": "other/src", "IMAGE_REGISTRY": "docker.io/otherreg"},
+            )
+            self.assertEqual(overridden["source_repo"], "other/src")
+            self.assertEqual(overridden["services"]["ui"], "docker.io/otherreg/acme-shop")
+
 
 if __name__ == "__main__":
     unittest.main()

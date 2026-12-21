@@ -106,6 +106,40 @@ class ActivationTests(unittest.TestCase):
                 with self.subTest(environment=environment, domain=domain):
                     self.assertFalse(any(item["kind"] in {"Application", "Ingress"} for item in docs))
 
+    def test_alternate_project_region_cluster_and_org_render_all_charts_without_code_edits(self):
+        import prepare
+        config = validate.offline_target_config(
+            region="us-west-2", cluster_name="acme-shop-eks",
+            project_name="acme-shop", github_owner="acme-corp",
+        )
+        config["domain"] = "acme-shop.vn"
+        config["certificateArn"] = "arn:aws:acm:us-west-2:111122223333:certificate/01234567-89ab-cdef-0123-456789abcdef"
+        config["repositoryCredentials"] = {"enabled": True, "urlPrefix": "https://github.com/acme-corp/"}
+        prepare.validate(config, enabled=True)
+        path = self.config(config)
+        for chart in validate.LOCAL_CHARTS:
+            docs = validate.render(ROOT / chart, self.values(chart, path))
+            self.assertTrue(docs, chart)
+            for doc in docs:
+                if doc.get("kind") == "SecretStore":
+                    self.assertEqual(doc["spec"]["provider"]["aws"]["region"], "us-west-2")
+            if chart == "argocd-secrets":
+                repo_es = next(d for d in docs if d.get("metadata", {}).get("name") == "argocd-repositories")
+                self.assertEqual(repo_es["spec"]["target"]["template"]["data"]["url"], "https://github.com/acme-corp/")
+        # Mismatched ACM certificate region and invalid region/cluster must fail closed.
+        for mutation in (
+            {"certificateArn": "arn:aws:acm:ap-southeast-1:111122223333:certificate/01234567-89ab-cdef-0123-456789abcdef"},
+            {"region": "not-a-region"},
+            {"clusterName": "REPLACE_CLUSTER"},
+        ):
+            bad = copy.deepcopy(config)
+            bad.update(mutation)
+            bad_path = self.config(bad)
+            with self.subTest(mutation=mutation):
+                with self.assertRaises(ValueError):
+                    prepare.validate(bad, enabled=True)
+                validate.render(ROOT / "bootstrap", self.values("bootstrap", bad_path), expect_failure=True)
+
 
 if __name__ == "__main__":
     unittest.main()

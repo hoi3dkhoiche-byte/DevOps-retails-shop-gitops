@@ -31,8 +31,13 @@
 {{- if or (not (regexMatch "^[0-9]{12}$" $account)) (eq $account "123456789012") (eq $account "000000000000") -}}
 {{- fail "Activation requires the actual AWS accountId; run scripts/prepare.py --activate" -}}
 {{- end -}}
-{{- if or (ne .Values.region "ap-southeast-1") (ne .Values.clusterName "retail-lab-eks") -}}
-{{- fail "Activation requires the configured Singapore retail-lab-eks target" -}}
+{{- $region := toString (.Values.region | default "") -}}
+{{- if not (regexMatch "^[a-z]{2}-[a-z]+-[0-9]$" $region) -}}
+{{- fail "Activation requires a valid AWS region" -}}
+{{- end -}}
+{{- $cluster := toString (.Values.clusterName | default "") -}}
+{{- if or (not (regexMatch "^[a-z][a-z0-9-]{2,62}$" $cluster)) (contains "REPLACE" (upper $cluster)) -}}
+{{- fail "Activation requires a valid clusterName" -}}
 {{- end -}}
 {{- if not (regexMatch "^vpc-[0-9a-f]{8,17}$" (toString .Values.vpcId)) -}}
 {{- fail "Activation requires a prepared vpcId" -}}
@@ -71,13 +76,14 @@
 {{- end -}}
 {{- $buckets := .Values.buckets | default dict -}}
 {{- range $name := list "logs" "backup" -}}
-{{- if ne (index $buckets $name | default "") (printf "retail-lab-%s-%s" $account $name) -}}
+{{- $bucket := toString (index $buckets $name | default "") -}}
+{{- if or (not (regexMatch (printf "^[a-z0-9][a-z0-9-]{1,30}-%s-%s$" $account $name) $bucket)) (contains "REPLACE" (upper $bucket)) -}}
 {{- fail (printf "Activation requires the prepared %s bucket" $name) -}}
 {{- end -}}
 {{- end -}}
 {{- if .Values.domain -}}
-{{- if not (regexMatch (printf "^arn:aws:acm:ap-southeast-1:%s:certificate/[0-9a-f-]+$" $account) (toString .Values.certificateArn)) -}}
-{{- fail "A controlled domain requires a prepared same-account Singapore ACM certificate" -}}
+{{- if not (regexMatch (printf "^arn:aws:acm:%s:%s:certificate/[0-9a-f-]+$" $region $account) (toString .Values.certificateArn)) -}}
+{{- fail (printf "A controlled domain requires a prepared same-account %s ACM certificate" $region) -}}
 {{- end -}}
 {{- end -}}
 true

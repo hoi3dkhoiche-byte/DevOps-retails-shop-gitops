@@ -16,7 +16,10 @@ from profiles import deployment_profile, production_enabled
 ROOT = Path(__file__).resolve().parents[1]
 ROLES = ("lb", "autoscaler", "rollouts", "eso-dev", "eso-prod", "eso-monitoring", "eso-argocd", "grafana", "loki", "velero")
 ROLE_ANNOTATION = "eks.amazonaws.com/role-arn"
-REPOSITORY_PREFIX = "https://github.com/hoi3dkhoiche-byte/"
+REGION_RE = re.compile(r"[a-z]{2}-[a-z]+-[0-9]\Z")
+CLUSTER_RE = re.compile(r"[a-z][a-z0-9-]{2,62}\Z")
+GITHUB_PREFIX_RE = re.compile(r"https://github\.com/([A-Za-z0-9][A-Za-z0-9-]*)/\Z")
+GITHUB_REPO_RE = re.compile(r"https://github\.com/([A-Za-z0-9][A-Za-z0-9-]*)/[A-Za-z0-9][A-Za-z0-9_.-]*\.git\Z")
 
 
 class ReadableDumper(yaml.SafeDumper):
@@ -68,7 +71,10 @@ def validate(config, enabled=False):
     if enabled:
         require(config.get("deployment", {}).get("enabled") is True,
                 "Deployment is disabled. Review Terraform outputs and prepare with --activate before bootstrap.")
-    require(config.get("region") == "ap-southeast-1" and config.get("clusterName") == "retail-lab-eks",
+    region = str(config.get("region", ""))
+    cluster = str(config.get("clusterName", ""))
+    require(REGION_RE.fullmatch(region) is not None
+            and CLUSTER_RE.fullmatch(cluster) is not None and "REPLACE" not in cluster.upper(),
             "Unexpected target region/cluster")
     account = str(config.get("accountId", ""))
     require(re.fullmatch(r"[0-9]{12}", account) is not None and account != "123456789012",
@@ -88,10 +94,17 @@ def validate(config, enabled=False):
         require(re.fullmatch(r"arn:aws:iam::" + account + r":role/.+", config["roles"].get(name, "")) is not None,
                 "Missing or wrong-account IAM role: " + name)
     require(isinstance(config.get("buckets"), dict), "Supply the logs and backup buckets from Terraform outputs")
+    bucket_prefixes = set()
     for name in ("logs", "backup"):
-        require(config["buckets"].get(name) == "retail-lab-" + account + "-" + name, "Unexpected " + name + " bucket")
+        bucket = str(config["buckets"].get(name, ""))
+        match = re.fullmatch(r"([a-z0-9][a-z0-9-]{1,30})-" + account + "-" + name, bucket)
+        require(match is not None and "REPLACE" not in bucket.upper(), "Unexpected " + name + " bucket")
+        bucket_prefixes.add(match.group(1))
+    require(len(bucket_prefixes) == 1, "Logs and backup buckets must share the same project prefix")
+    if config.get("projectName"):
+        require(next(iter(bucket_prefixes)) == config["projectName"], "Bucket prefix does not match projectName")
     if config.get("domain"):
-        require(re.fullmatch(r"arn:aws:acm:ap-southeast-1:" + account + r":certificate/[0-9a-f-]+",
+        require(re.fullmatch(r"arn:aws:acm:" + re.escape(region) + ":" + account + r":certificate/[0-9a-f-]+",
                              config.get("certificateArn", "")) is not None,
                 "HTTPS requires a validated ACM certificate in this account/region")
     require("REPLACE_" not in serialize(config), "Unfilled values remain in config.yaml")
@@ -105,12 +118,19 @@ def repository_credentials(config):
             "repositoryCredentials accepts metadata only; store username/password in Secrets Manager")
     require(type(credentials.get("enabled")) is bool, "repositoryCredentials.enabled must be a boolean")
     if credentials["enabled"]:
-        require(credentials.get("urlPrefix") == REPOSITORY_PREFIX,
-                "Repository credential URL prefix must be " + REPOSITORY_PREFIX + " including the trailing slash")
+        prefix = str(credentials.get("urlPrefix", ""))
+        require(GITHUB_PREFIX_RE.fullmatch(prefix) is not None,
+                "Repository credential URL prefix must be an HTTPS GitHub owner URL including the trailing slash")
+        owners = []
         for name in ("sourceRepo", "gitopsRepo"):
-            require(re.fullmatch(re.escape(REPOSITORY_PREFIX) + r"[A-Za-z0-9][A-Za-z0-9_.-]*\.git",
-                                 str(config.get(name, ""))) is not None,
-                    "Repository credentials must cover the HTTPS .git URL in " + name)
+            match = GITHUB_REPO_RE.fullmatch(str(config.get(name, "")))
+            require(match is not None, "Repository credentials must cover the HTTPS .git URL in " + name)
+            owners.append(match.group(1))
+        require(owners[0] == owners[1],
+                "Repository credentials must cover the HTTPS .git URL in sourceRepo and gitopsRepo under the same GitHub owner")
+        expected = f"https://github.com/{owners[0]}/"
+        require(prefix == expected,
+                "Repository credential URL prefix must be " + expected + " including the trailing slash")
     return credentials
 
 
@@ -126,13 +146,21 @@ def platform_values(config):
         content = documents[ROOT / "platform" / (name + ".yaml")]
         content["serviceAccount"].setdefault("annotations", {})[ROLE_ANNOTATION] = config["roles"][role]
         if name == "aws-load-balancer-controller":
+            content["clusterName"] = config["clusterName"]
+            content["region"] = config["region"]
             content["vpcId"] = config["vpcId"]
         if name == "loki":
             content["loki"]["storage"]["bucketNames"] = dict.fromkeys(("chunks", "ruler", "admin"), config["buckets"]["logs"])
+            content["loki"]["storage"]["s3"]["region"] = config["region"]
     content = documents[ROOT / "platform/cluster-autoscaler.yaml"]
+    content["awsRegion"] = config["region"]
+    content["autoDiscovery"]["clusterName"] = config["clusterName"]
     content["rbac"]["serviceAccount"].setdefault("annotations", {})[ROLE_ANNOTATION] = config["roles"]["autoscaler"]
     content = documents[ROOT / "platform/kube-prometheus-stack.yaml"]
     content["grafana"]["serviceAccount"].setdefault("annotations", {})[ROLE_ANNOTATION] = config["roles"]["grafana"]
+    for datasource in content["grafana"].get("additionalDataSources", []):
+        if datasource.get("type") == "cloudwatch" and isinstance(datasource.get("jsonData"), dict):
+            datasource["jsonData"]["defaultRegion"] = config["region"]
     if config.get("alerting", {}).get("enabled"):
         content["alertmanager"]["alertmanagerSpec"]["configSecret"] = "alertmanager-notification-config"
     else:
@@ -140,6 +168,7 @@ def platform_values(config):
     content = documents[ROOT / "platform/velero.yaml"]
     content["serviceAccount"]["server"].setdefault("annotations", {})[ROLE_ANNOTATION] = config["roles"]["velero"]
     content["configuration"]["backupStorageLocation"][0]["bucket"] = config["buckets"]["backup"]
+    content["configuration"]["backupStorageLocation"][0].setdefault("config", {})["region"] = config["region"]
     return documents
 
 
@@ -169,6 +198,8 @@ def prepare(outputs=None, domain=None, alerting=None, activate=False):
         for target, source in mapping.items():
             require(source in values, "Missing Terraform output: " + source)
             config[target] = values[source]
+        if "cluster_name" in values:
+            config["clusterName"] = values["cluster_name"]
         config["domain"] = values.get("domain", "")
         config["deploymentProfile"] = values.get("deployment_profile", "architecture")
         if "production_workers_enabled" in values:
