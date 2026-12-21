@@ -9,12 +9,12 @@ applicationSet:
 controller:
   resources:
     requests: {cpu: 100m, memory: 256Mi}
-    limits: {cpu: 500m, memory: 1024Mi}
+    limits: {cpu: 500m, memory: 768Mi}
 repoServer:
   replicas: 1
   resources:
     requests: {cpu: 50m, memory: 128Mi}
-    limits: {cpu: 500m, memory: 512Mi}
+    limits: {cpu: 500m, memory: 384Mi}
 server:
   resources:
     requests: {cpu: 50m, memory: 64Mi}

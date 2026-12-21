@@ -1,6 +1,15 @@
-# Ephemeral metrics are sufficient for a create -> verify -> delete lab.
+# Ephemeral metrics and alerts sized for the lab management node; webhook delivery
+# activates when alerting.enabled=true with /retail/platform/alertmanager/config in Secrets Manager.
 alertmanager:
-  enabled: false
+  enabled: true
+  alertmanagerSpec:
+    resources:
+      requests: {cpu: 20m, memory: 48Mi}
+      limits: {cpu: 150m, memory: 128Mi}
+    storage:
+      # Alertmanager CRD rejects volumeClaimTemplate: null; emptyDir takes precedence.
+      emptyDir:
+        sizeLimit: 256Mi
 prometheus:
   prometheusSpec:
     retention: 6h
@@ -8,8 +17,8 @@ prometheus:
     scrapeInterval: 60s
     evaluationInterval: 60s
     resources:
-      requests: {cpu: 300m, memory: 512Mi}
-      limits: {cpu: 1000m, memory: 1024Mi}
+      requests: {cpu: 250m, memory: 512Mi}
+      limits: {cpu: 750m, memory: 768Mi}
     storageSpec:
       # Prometheus CRD rejects volumeClaimTemplate: null; emptyDir takes precedence over volumeClaimTemplate.
       emptyDir:
@@ -20,11 +29,16 @@ grafana:
     limits: {cpu: 300m, memory: 384Mi}
   persistence:
     enabled: false
-  additionalDataSources: []
+  additionalDataSources:
+    - name: Loki
+      type: loki
+      url: http://loki:3100
+      access: proxy
+      uid: loki
 prometheusOperator:
   resources:
     requests: {cpu: 50m, memory: 64Mi}
-    limits: {cpu: 300m, memory: 128Mi}
+    limits: {cpu: 125m, memory: 128Mi}
 kube-state-metrics:
   resources:
     requests: {cpu: 25m, memory: 32Mi}

@@ -2,7 +2,7 @@
 from pathlib import Path
 
 PROFILES = ("lab", "architecture")
-OPTIONAL_CHARTS = frozenset({"loki", "alloy", "velero", "cluster-autoscaler"})
+OPTIONAL_CHARTS = frozenset({"velero", "cluster-autoscaler"})
 PLATFORM_CHARTS = ("argo-rollouts", "aws-load-balancer-controller", "external-secrets", "metrics-server",
                    "cluster-autoscaler", "kube-prometheus-stack", "loki", "alloy", "velero")
 
