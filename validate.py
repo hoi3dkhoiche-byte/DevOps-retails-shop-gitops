@@ -379,6 +379,12 @@ def validate_platform_profiles(cache):
             require(prometheus["spec"]["retention"] == "6h"
                     and prometheus["spec"]["retentionSize"] == "512MB"
                     and "emptyDir" in prometheus["spec"]["storage"], "Lab metrics storage/retention is not bounded")
+            alertmanager = next(document for document in documents if document["kind"] == "Alertmanager")
+            require("emptyDir" in alertmanager["spec"].get("storage", {}),
+                    "Lab Alertmanager storage must use emptyDir")
+            require(any(document["kind"] == "StatefulSet" and document["metadata"]["name"] == "loki" for document in documents)
+                    and any(document["kind"] == "DaemonSet" and document["metadata"]["name"] == "alloy" for document in documents),
+                    "Lab must render Loki and Alloy for centralized logging")
         reports[profile] = validate_budget(documents, profile)
     return reports
 

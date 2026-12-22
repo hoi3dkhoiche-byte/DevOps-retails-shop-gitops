@@ -42,7 +42,8 @@ class ProfileTests(unittest.TestCase):
         self.assertFalse(production_enabled({"production": {"enabled": False}}))
         self.assertEqual(len(platform_charts({})), 9)
         self.assertEqual(set(platform_charts({"deploymentProfile": "lab"})),
-                         {"argo-rollouts", "aws-load-balancer-controller", "external-secrets", "metrics-server", "kube-prometheus-stack"})
+                         {"argo-rollouts", "aws-load-balancer-controller", "external-secrets",
+                          "metrics-server", "kube-prometheus-stack", "loki", "alloy"})
 
     def test_both_profile_graphs_render_with_their_exact_overlays(self):
         for profile, prod_enabled in (("lab", True), ("architecture", True), ("lab", False)):
@@ -174,11 +175,10 @@ class ProfileTests(unittest.TestCase):
                 prepare.prepare(outputs)
         self.assertEqual((ROOT / "environments/dev/images.yaml").read_bytes(), before)
 
-    def test_lab_external_alert_delivery_requires_the_full_profile(self):
+    def test_lab_supports_external_alert_delivery_and_validates_production_flag(self):
         config = validate.offline_target_config("lab")
         config["alerting"] = {"enabled": True}
-        with self.assertRaisesRegex(ValueError, "Alertmanager"):
-            prepare.validate(config)
+        prepare.validate(config)
         bad_prod = validate.offline_target_config("lab")
         bad_prod["production"] = {"enabled": "true"}
         with self.assertRaisesRegex(ValueError, "production.enabled"):
