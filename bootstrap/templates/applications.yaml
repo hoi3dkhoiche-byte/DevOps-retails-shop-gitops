@@ -75,7 +75,7 @@ spec:
     syncOptions: [CreateNamespace=true, ServerSideApply=true]
 {{- $namespaces := dict "argo-rollouts" "argo-rollouts" "aws-load-balancer-controller" "kube-system" "external-secrets" "external-secrets" "metrics-server" "kube-system" "cluster-autoscaler" "kube-system" "kube-prometheus-stack" "monitoring" "loki" "monitoring" "alloy" "monitoring" "velero" "velero" }}
 {{- range $chart, $namespace := $namespaces }}
-{{- if or (ne ($.Values.deploymentProfile | default "architecture") "lab") (not (has $chart (list "loki" "alloy" "velero" "cluster-autoscaler"))) }}
+{{- if or (ne ($.Values.deploymentProfile | default "architecture") "lab") (not (has $chart (list "velero" "cluster-autoscaler"))) }}
 {{- $version := index $.Values $chart }}
 ---
 apiVersion: argoproj.io/v1alpha1

@@ -63,10 +63,8 @@ def write_atomic(path, value):
 
 
 def validate(config, enabled=False):
-    profile = deployment_profile(config)
+    deployment_profile(config)
     production_enabled(config)
-    require(profile != "lab" or not config.get("alerting", {}).get("enabled"),
-            "Lab omits Alertmanager; use architecture for external alert delivery")
     require(isinstance(config.get("deployment", {}), dict), "deployment must be a YAML mapping")
     if enabled:
         require(config.get("deployment", {}).get("enabled") is True,

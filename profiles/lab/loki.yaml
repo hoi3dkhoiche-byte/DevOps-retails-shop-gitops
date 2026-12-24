@@ -1,0 +1,22 @@
+# Ephemeral scratch on management node; chunks and indexes still persist in S3.
+loki:
+  limits_config:
+    retention_period: 24h
+singleBinary:
+  resources:
+    requests:
+      cpu: 100m
+      memory: 256Mi
+    limits:
+      cpu: 500m
+      memory: 512Mi
+  persistence:
+    enabled: false
+sidecar:
+  resources:
+    requests:
+      cpu: 10m
+      memory: 64Mi
+    limits:
+      cpu: 100m
+      memory: 64Mi
