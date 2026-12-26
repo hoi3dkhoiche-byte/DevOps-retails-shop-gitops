@@ -1,51 +1,51 @@
 {
+  "images": {
+    "cart": {
+      "digest": "sha256:21c41436e2079dae151cea6b057295f5dcefa0a6489e6abc38ec39b4f9278b44",
+      "image_id": "sha256:531e5174a08331fc5f84292f3f530628fc9a2946c58a2a0d35f30458c083cd02",
+      "reference": "docker.io/hmannnguye/devops-retails-shop-cart@sha256:21c41436e2079dae151cea6b057295f5dcefa0a6489e6abc38ec39b4f9278b44",
+      "repository": "docker.io/hmannnguye/devops-retails-shop-cart",
+      "tag": "sha-8e2b6bac301ff3cae2052a1ca7da16030b85d904-run-51903592988-1"
+    },
+    "catalog": {
+      "digest": "sha256:703378b04f6a681ec9ee8e6d61c27ad964bc8899a664134e243b02266dcc40c7",
+      "image_id": "sha256:e5617343b0ace730c0fa673740a121f41c9da2ae70c989685326efa39b53a3b0",
+      "reference": "docker.io/hmannnguye/devops-retails-shop-catalog@sha256:703378b04f6a681ec9ee8e6d61c27ad964bc8899a664134e243b02266dcc40c7",
+      "repository": "docker.io/hmannnguye/devops-retails-shop-catalog",
+      "tag": "sha-8e2b6bac301ff3cae2052a1ca7da16030b85d904-run-51903592988-1"
+    },
+    "checkout": {
+      "digest": "sha256:44b157b6e3bf6e6305e3b5a8d5ffd0e7759187381b2d4e156380ae87800f4ceb",
+      "image_id": "sha256:185c5618a66d0d93439f1f8e184624b87836a24a804e11bb94819a3136c576e1",
+      "reference": "docker.io/hmannnguye/devops-retails-shop-checkout@sha256:44b157b6e3bf6e6305e3b5a8d5ffd0e7759187381b2d4e156380ae87800f4ceb",
+      "repository": "docker.io/hmannnguye/devops-retails-shop-checkout",
+      "tag": "sha-8e2b6bac301ff3cae2052a1ca7da16030b85d904-run-51903592988-1"
+    },
+    "orders": {
+      "digest": "sha256:1eaaa077bbe6dd62f979810cafa55fd56ec05dd56f74e8329ecd347c8fef9d6c",
+      "image_id": "sha256:cedc051f9c9ccbd2ddec13c3e51f8bcd9a41ba6eb9ec13f3b8619ca897ed3459",
+      "reference": "docker.io/hmannnguye/devops-retails-shop-orders@sha256:1eaaa077bbe6dd62f979810cafa55fd56ec05dd56f74e8329ecd347c8fef9d6c",
+      "repository": "docker.io/hmannnguye/devops-retails-shop-orders",
+      "tag": "sha-8e2b6bac301ff3cae2052a1ca7da16030b85d904-run-51903592988-1"
+    },
+    "ui": {
+      "digest": "sha256:86c004b57de218b679853a3bc80f234fdb3e9663127faca12b7bbf5c03b4f389",
+      "image_id": "sha256:5076fc50bfd31e1ddac46cde806fd2ba81d122d8ca1b402f5b373ddcb076db27",
+      "reference": "docker.io/hmannnguye/devops-retails-shop@sha256:86c004b57de218b679853a3bc80f234fdb3e9663127faca12b7bbf5c03b4f389",
+      "repository": "docker.io/hmannnguye/devops-retails-shop",
+      "tag": "sha-8e2b6bac301ff3cae2052a1ca7da16030b85d904-run-51903592988-1"
+    }
+  },
   "release": {
-    "enabled": true,
     "backend_profile": "mysql-redis-opensearch",
+    "enabled": true,
     "platform": "linux/amd64",
     "run": {
       "attempt": "1",
-      "id": "51632172233",
-      "url": "https://github.com/hoi3dkhoiche-byte/DevOps-retails-shop/actions/runs/51632172233/attempts/1"
+      "id": "51903592988",
+      "url": "https://github.com/hoi3dkhoiche-byte/DevOps-retails-shop/actions/runs/51903592988/attempts/1"
     },
     "schema_version": 1,
-    "source_commit": "fa3c3d15cc619e4176d0c6de567d7e90c556ed34"
-  },
-  "images": {
-    "cart": {
-      "digest": "sha256:696eda328334c296c084a8ae3174a6c94973fb7f281896f62c3dc422f95671c3",
-      "image_id": "sha256:29279d26c2f13ce1450470df06544554309bda941bbc657cc8aab62f96cec205",
-      "reference": "docker.io/hmannnguye/devops-retails-shop-cart@sha256:696eda328334c296c084a8ae3174a6c94973fb7f281896f62c3dc422f95671c3",
-      "repository": "docker.io/hmannnguye/devops-retails-shop-cart",
-      "tag": "sha-fa3c3d15cc619e4176d0c6de567d7e90c556ed34-run-51632172233-1"
-    },
-    "catalog": {
-      "digest": "sha256:747d48fabf7bde379ec6423c55444fcefaea41210e433c0c22b051e2ce9dffd4",
-      "image_id": "sha256:2619ad5f6a01bd3e55d06411c3f6b05d6fbafdfd812cd3342809cb360b35b202",
-      "reference": "docker.io/hmannnguye/devops-retails-shop-catalog@sha256:747d48fabf7bde379ec6423c55444fcefaea41210e433c0c22b051e2ce9dffd4",
-      "repository": "docker.io/hmannnguye/devops-retails-shop-catalog",
-      "tag": "sha-fa3c3d15cc619e4176d0c6de567d7e90c556ed34-run-51632172233-1"
-    },
-    "checkout": {
-      "digest": "sha256:45fa4a455e9582edc87e393a19a5662cfbba9d8805c89391adcff96e17384b69",
-      "image_id": "sha256:dea93b9eaadaa354786d3591fec53fac9d1fb7c981b1b67abaa4768fbb35854f",
-      "reference": "docker.io/hmannnguye/devops-retails-shop-checkout@sha256:45fa4a455e9582edc87e393a19a5662cfbba9d8805c89391adcff96e17384b69",
-      "repository": "docker.io/hmannnguye/devops-retails-shop-checkout",
-      "tag": "sha-fa3c3d15cc619e4176d0c6de567d7e90c556ed34-run-51632172233-1"
-    },
-    "orders": {
-      "digest": "sha256:dd4509a489cf6545b3130d8ce6fda84581ed94e2688455106cd9587d5f9f0632",
-      "image_id": "sha256:09336b660d48d3053a0caa1657a73790e897487c5972880976d4722cad516e73",
-      "reference": "docker.io/hmannnguye/devops-retails-shop-orders@sha256:dd4509a489cf6545b3130d8ce6fda84581ed94e2688455106cd9587d5f9f0632",
-      "repository": "docker.io/hmannnguye/devops-retails-shop-orders",
-      "tag": "sha-fa3c3d15cc619e4176d0c6de567d7e90c556ed34-run-51632172233-1"
-    },
-    "ui": {
-      "digest": "sha256:47e255c486913a74fa03e4760712cfef950999618c3bbcf47269d910bfb3c64c",
-      "image_id": "sha256:13a46ae24b7be7df20b451b848fa29c3ab4f1078a9b3b14f3b2266752ec86f7c",
-      "reference": "docker.io/hmannnguye/devops-retails-shop@sha256:47e255c486913a74fa03e4760712cfef950999618c3bbcf47269d910bfb3c64c",
-      "repository": "docker.io/hmannnguye/devops-retails-shop",
-      "tag": "sha-fa3c3d15cc619e4176d0c6de567d7e90c556ed34-run-51632172233-1"
-    }
+    "source_commit": "8e2b6bac301ff3cae2052a1ca7da16030b85d904"
   }
 }
