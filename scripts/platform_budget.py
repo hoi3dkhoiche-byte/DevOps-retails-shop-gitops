@@ -156,3 +156,53 @@ def validate_budget(documents, profile):
     else:
         raise ValueError("Unknown deployment profile: " + str(profile))
     return report
+
+
+def _check_no_pvc(documents):
+    for doc in documents:
+        kind = doc.get("kind", "")
+        name = doc.get("metadata", {}).get("name", "")
+        if kind == "PersistentVolumeClaim":
+            raise ValueError(f"Lab profile forbids PersistentVolumeClaim: {name}")
+        spec = doc.get("spec", {}) or {}
+        if kind == "StatefulSet" and spec.get("volumeClaimTemplates"):
+            raise ValueError(f"Lab profile forbids volumeClaimTemplates on StatefulSet/{name}")
+        if kind in {"Prometheus", "Alertmanager"}:
+            storage = spec.get("storage") or {}
+            if "emptyDir" not in storage and storage.get("volumeClaimTemplate"):
+                raise ValueError(f"Lab profile requires emptyDir storage on {kind}/{name}")
+
+
+def main():
+    import argparse
+    import json
+    from pathlib import Path
+    import yaml
+
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--profile", choices=("lab", "architecture"), required=True)
+    parser.add_argument("--forbid-pvc", action="store_true")
+    parser.add_argument("--report", type=Path)
+    parser.add_argument("manifests", nargs="+", type=Path)
+    args = parser.parse_args()
+
+    docs = []
+    for path in args.manifests:
+        for doc in yaml.safe_load_all(path.read_text(encoding="utf-8")):
+            if isinstance(doc, dict):
+                docs.append(doc)
+    if args.forbid_pvc:
+        _check_no_pvc(docs)
+    report = validate_budget(docs, args.profile)
+    if args.report:
+        args.report.parent.mkdir(parents=True, exist_ok=True)
+        args.report.write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
+    print(
+        f"{args.profile}: {report['pods_on_management_including_hooks']} platform pods, "
+        f"{report['cpu_requests_millicores']}m CPU req, "
+        f"{report['memory_requests_mib']:.1f}Mi RAM req / {report['memory_limits_mib']:.1f}Mi limits"
+    )
+
+
+if __name__ == "__main__":
+    main()
