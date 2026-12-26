@@ -29,7 +29,7 @@
 {{- if .Values.deployment.enabled -}}
 {{- $account := toString .Values.accountId -}}
 {{- if or (not (regexMatch "^[0-9]{12}$" $account)) (eq $account "123456789012") (eq $account "000000000000") -}}
-{{- fail "Activation requires the actual AWS accountId; run scripts/prepare.py --activate" -}}
+{{- fail "Activation requires the actual AWS accountId; run ansible-playbook prepare-gitops.yml" -}}
 {{- end -}}
 {{- $region := toString (.Values.region | default "") -}}
 {{- if not (regexMatch "^[a-z]{2}-[a-z]+-[0-9]$" $region) -}}

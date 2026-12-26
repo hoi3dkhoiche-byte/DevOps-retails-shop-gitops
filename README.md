@@ -22,9 +22,9 @@ Kho cấu hình triển khai GitOps quản lý trạng thái cụm **Amazon EKS 
 ├── platform-resources/      # PodMonitor, PrometheusRule và Dashboard Grafana
 ├── environments/            # Cấu hình và danh sách image digest cho dev và prod
 ├── profiles/                # Cấu hình tài nguyên tối ưu cho nhóm node management
-├── scripts/                 # Công cụ kiểm tra release, cấu hình, ngân sách tài nguyên và nghiệm thu dev
-├── tests/                   # Bộ kiểm thử hợp đồng GitOps và Helm rendering
-├── validate.py              # Trình kiểm định tổng thể toàn bộ đồ thị GitOps offline
+├── policy/                  # Luật OPA/Rego kiểm định bằng Conftest (gitops.rego)
+├── scripts/                 # Kiểm tra ngân sách CPU/RAM nút management (platform_budget.py)
+├── .github/workflows/       # Pipeline kiểm định GitOps bằng Helm, kubeconform, Conftest, jq/yq
 ├── config.yaml              # Thông số cụm EKS đích (không chứa mật khẩu)
 └── versions.yaml            # Khóa phiên bản Helm chart nền tảng
 ```
